@@ -44,3 +44,44 @@ You can get it via nuget at https://www.nuget.org/packages/NovusConsulting.Api/
         }
     }
 ```
+### Extending the account controller with your own implementation
+```cs
+    public class AccountController : BaseAccountController
+    {
+        public AccountController(IConfiguration configuration, IDataLayer dataLayer) : base(configuration, dataLayer) { }
+
+        public IActionResult Login()
+        {
+            var viewModel = new LoginViewModel();
+            viewModel.Message = "";
+            viewModel.Localization = _dataLayer.GetConfiguration().Localization;
+            return View(viewModel);
+        }
+
+        [HttpPost]
+        public IActionResult Login(LoginModel model)
+        {
+            var response = base.LoginBase(model);
+            if (response.Success) { return RedirectToAction("Index", "Home"); }
+            else
+            {
+                var viewModel = new LoginViewModel();
+                viewModel.Message = "Invalid login attempt.";
+                viewModel.Localization = _dataLayer.GetConfiguration().Localization;
+                return View(viewModel);
+            }
+        }
+
+        public IActionResult Unauthorized() { return View(); }
+
+        public IActionResult InternalServerError() { return View(); }
+
+        [Authorize(AuthenticationSchemes = CookieAuthenticationDefaults.AuthenticationScheme)]
+        [HttpPost]
+        public IActionResult Logout()
+        {
+            base.LogoutBase();
+            return RedirectToAction("Index", "Home");
+        }
+    }
+```
