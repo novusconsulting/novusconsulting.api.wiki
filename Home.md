@@ -85,3 +85,41 @@ You can get it via nuget at https://www.nuget.org/packages/NovusConsulting.Api/
         }
     }
 ```
+### Extending the token controller with your own implementation
+```cs
+    [Produces("application/json")]
+    [Route("api/v1/[controller]")]
+    [ApiExplorerSettings(GroupName = "v1")]
+    [Area("v1")]
+    public class TokenController : BaseTokenController
+    {
+        public TokenController(IConfiguration configuration, IDataLayer dataLayer) : base(configuration, dataLayer) { }
+
+        /// <summary>
+        /// Generates a token
+        /// </summary>
+        /// <param name="model"></param>
+        /// <response code="200">Returns the generated token</response>
+        /// <response code="400">If the request is not valid</response>
+        /// <response code="500">If there is an internal server error</response>
+        [HttpPost]
+        [ProducesResponseType(typeof(LoginResponseModel), 200)]
+        [ProducesResponseType(typeof(InternalServerErrorResponseModel), 500)]
+        public IActionResult Post([FromBody] LoginModel model)
+        {
+            try
+            {
+                var response = base.TokenBase(model);
+                return StatusCode(200, response);
+            }
+            catch (Exception exception)
+            {
+                var errorResponse = new InternalServerErrorResponseModel();
+                errorResponse.LogId = Guid.NewGuid().ToString();
+                errorResponse.Message = exception.Message;
+                errorResponse.StackTrace = exception.StackTrace;
+                return StatusCode(500, errorResponse);
+            }
+        }
+    }
+```
