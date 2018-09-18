@@ -34,21 +34,13 @@ You can get it via nuget at https://www.nuget.org/packages/NovusConsulting.Api/
 ## How do I use NovusConsulting.Api?
 ### Extending the base controller with your own implementation
 ```cs
-    public class ApplicationDbContext : NovusConsulting.Data.SqlServer.V1.ApplicationDbContext
+    public class BaseController : NovusConsulting.Api.V1.BaseController
     {
-        public ApplicationDbContext(string connectionString) : base(connectionString)
+        public BaseController(IConfiguration configuration, IDataLayer dataLayer) : base(configuration, dataLayer) { }
+
+        protected IActionResult Unauthorized()
         {
-            _connectionString = connectionString;
-        }
-        public DbSet<Contact> Contact { get; set; }
-        protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
-        {
-            optionsBuilder.UseSqlServer(_connectionString);
-        }
-        protected override void OnModelCreating(ModelBuilder modelBuilder)
-        {
-            modelBuilder.ApplyConfiguration(new ContactConfiguration());
-            base.OnModelCreating(modelBuilder);
+            return RedirectToAction("Unauthorized", "Account");
         }
     }
 ```
