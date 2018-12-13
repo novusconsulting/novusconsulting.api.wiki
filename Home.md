@@ -1,28 +1,32 @@
 ## What is NovusConsulting.Api?
 
-**NovusConsulting.Api** is a C# .NET Core class library. It contains the following types:
+**NovusConsulting.Api** is a C# .NET Core class library. It is an implementation of API for the
+**NovusConsulting.Data** library utilizing REST, MVC, Cookie and Bearer Authentication. It contains the
+following types:
 
-* ColumnController
-* EtlController
-* EtlExtractionController
-* EtlFileController
-* EtlMappingRuleController
-* EtlProcessController
-* EtlProcessTransactionController
-* EtlProcessWorkflowController
-* EtlTransformationController
-* OperationController
-* PrivilegeController
-* ReportController
-* RoleController
-* SchemaController
-* TableController
-* UserController
-* UserLogController
-* UserRoleController
-* UserSessionController
-* LayoutViewModel
-* LoginViewModel
+* **NovusConsulting.Api.Controllers**
+  * NovusConsulting.Api.Controllers.ColumnController
+  * NovusConsulting.Api.Controllers.EtlController
+  * NovusConsulting.Api.Controllers.EtlExtractionController
+  * NovusConsulting.Api.Controllers.EtlFileController
+  * NovusConsulting.Api.Controllers.EtlMappingRuleController
+  * NovusConsulting.Api.Controllers.EtlProcessController
+  * NovusConsulting.Api.Controllers.EtlProcessTransactionController
+  * NovusConsulting.Api.Controllers.EtlProcessWorkflowController
+  * NovusConsulting.Api.Controllers.EtlTransformationController
+  * NovusConsulting.Api.Controllers.OperationController
+  * NovusConsulting.Api.Controllers.PrivilegeController
+  * NovusConsulting.Api.Controllers.ReportController
+  * NovusConsulting.Api.Controllers.RoleController
+  * NovusConsulting.Api.Controllers.SchemaController
+  * NovusConsulting.Api.Controllers.TableController
+  * NovusConsulting.Api.Controllers.UserController
+  * NovusConsulting.Api.Controllers.UserLogController
+  * NovusConsulting.Api.Controllers.UserRoleController
+  * NovusConsulting.Api.Controllers.UserSessionController
+* **NovusConsulting.Api.ViewModels**
+  * NovusConsulting.Api.ViewModels.LayoutViewModel
+  * NovusConsulting.Api.ViewModels.LoginViewModel
 * BaseAccountController
 * BaseController
 * BaseTokenController
