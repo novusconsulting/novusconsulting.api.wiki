@@ -27,10 +27,10 @@ following types:
 * **NovusConsulting.Api.ViewModels**
   * NovusConsulting.Api.ViewModels.LayoutViewModel
   * NovusConsulting.Api.ViewModels.LoginViewModel
-* BaseAccountController
-* BaseController
-* BaseTokenController
-* GenericController
+* NovusConsulting.Api.BaseAccountController
+* NovusConsulting.Api.BaseController
+* NovusConsulting.Api.BaseTokenController
+* NovusConsulting.Api.GenericController
 
 ## Where can I get NovusConsulting.Api?
 You can get it via nuget at https://www.nuget.org/packages/NovusConsulting.Api/
