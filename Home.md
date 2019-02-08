@@ -213,6 +213,29 @@ namespace Test.Api
     }
 }
 ```
+### Extending the base database model
+```cs
+using NovusConsulting.Data.Models;
+using Test.Api.Data.Entities;
+using System.Collections.Generic;
+
+namespace Test.Api.Models
+{
+    public class DatabaseModel : AdministrationSchemaModel
+    {
+        public DatabaseModel()
+        {
+            this.Department = new List<Department>();
+            this.Employee = new List<Employee>();
+            this.EmployeeCheckin = new List<EmployeeCheckin>();
+        }
+
+        public List<Department> Department { get; set; }
+        public List<Employee> Employee { get; set; }
+        public List<EmployeeCheckin> EmployeeCheckin { get; set; }
+    }
+}
+```
 ### Extending the base controller with your own implementation
 ```cs
 using Microsoft.AspNetCore.Hosting;
