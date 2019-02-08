@@ -215,13 +215,12 @@ namespace Test.Api
 ```
 ### Extending the base database model
 ```cs
-using NovusConsulting.Data.Models;
 using Test.Api.Data.Entities;
 using System.Collections.Generic;
 
 namespace Test.Api.Models
 {
-    public class DatabaseModel : AdministrationSchemaModel
+    public class DatabaseModel : NovusConsulting.Data.Models.DatabaseModel
     {
         public DatabaseModel()
         {
@@ -243,9 +242,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 using NovusConsulting.Data;
-using NovusConsulting.Data.Models;
 using Test.Api.Data.Entities;
-using Test.Api.Models;
 using System.Linq;
 
 namespace Test.Api.Controllers
@@ -260,10 +257,10 @@ namespace Test.Api.Controllers
             return RedirectToAction("Unauthorized", "Account");
         }
 
-        protected override AdministrationSchemaModel BuildCache()
+        protected override NovusConsulting.Data.Models.DatabaseModel BuildCache()
         {
             var baseModel = base.BuildCache();
-            var model = new DatabaseModel();
+            var model = new Test.Api.Models.DatabaseModel();
             foreach (var item in baseModel.Data) { model.Data.Add(item.Key, item.Value); }
             model.Data.Add(typeof(Department), _dataLayer.GetRepository<Department>().GetAll().ToList<BaseEntity>());
             model.Data.Add(typeof(Email), _dataLayer.GetRepository<Email>().GetAll().ToList<BaseEntity>());
