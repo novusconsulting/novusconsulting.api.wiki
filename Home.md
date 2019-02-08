@@ -7,6 +7,212 @@
 You can get it via nuget at https://www.nuget.org/packages/NovusConsulting.Api/
 
 ## How do I use NovusConsulting.Api?
+### Application settings
+```json
+{
+  "JwtKey": "test",
+  "JwtIssuer": "http://localhost:5000/",
+  "MasterConnectionString": "Persist Security Info=False;Trusted_Connection=True;Database=master;Server=localhost;MultipleActiveResultSets=true;",
+  "EntityFrameworkConnectionString": "Server=localhost;Database=Test;Trusted_Connection=True;MultipleActiveResultSets=true;",
+  "SqlConnectionString": "Persist Security Info=False;Trusted_Connection=True;Database=Test;Server=localhost;MultipleActiveResultSets=true;",
+  "FilePath": "C:\\test\\files\\",
+  "Olap": "http://localhost/olap/msmdpump.dll",
+  "Processor": "http://localhost/processor/api/v1/process",
+  "Localization": "/locales/__lng__.json",
+  "UseProxy": "False",
+  "ProxyUrl": "http://www.proxy.com",
+  "GeneratePostLogs": "True",
+  "GeneratePutLogs": "True",
+  "GenerateDeleteLogs": "True",
+  "GenerateGetLogs": "False",
+  "AdministrationSchema": "Test",
+  "UseMemoryCache": "True",
+  "MemoryCacheDuration": "31557600",
+  "FlexmonsterLicenceKey": "Test"
+}
+```
+### Application startup
+```cs
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Cors.Internal;
+using Microsoft.AspNetCore.ResponseCompression;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.IdentityModel.Tokens;
+using Swashbuckle.AspNetCore.Swagger;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using System.Text;
+
+namespace Test.Api
+{
+    public class Startup
+    {
+        public Startup(IConfiguration configuration, IHostingEnvironment hostingEnvironment)
+        {
+            Configuration = configuration;
+            HostingEnvironment = hostingEnvironment;
+        }
+
+        public IConfiguration Configuration { get; }
+        public IHostingEnvironment HostingEnvironment { get; set; }
+
+        // This method gets called by the runtime. Use this method to add services to the container.
+        public void ConfigureServices(IServiceCollection services)
+        {
+            //Configuration model
+            var configuration = new NovusConsulting.Data.Models.ConfigurationModel()
+            {
+                JwtKey = Configuration["JwtKey"],
+                JwtIssuer = Configuration["JwtIssuer"],
+                MasterConnectionString = Configuration["MasterConnectionString"],
+                EntityFrameworkConnectionString = Configuration["EntityFrameworkConnectionString"],
+                SqlConnectionString = Configuration["SqlConnectionString"],
+                FilePath = Path.Combine(HostingEnvironment.WebRootPath, "files") + @"\",
+                Olap = Configuration["Olap"],
+                Processor = Configuration["Processor"],
+                Localization = Configuration["Localization"],
+                UseProxy = Convert.ToBoolean(Configuration["UseProxy"]),
+                ProxyUrl = Configuration["ProxyUrl"],
+                GeneratePostLogs = Convert.ToBoolean(Configuration["GeneratePostLogs"]),
+                GeneratePutLogs = Convert.ToBoolean(Configuration["GeneratePutLogs"]),
+                GenerateDeleteLogs = Convert.ToBoolean(Configuration["GenerateDeleteLogs"]),
+                GenerateGetLogs = Convert.ToBoolean(Configuration["GenerateGetLogs"]),
+                AdministrationSchema = Configuration["AdministrationSchema"],
+                UseMemoryCache = Convert.ToBoolean(Configuration["UseMemoryCache"]),
+                MemoryCacheDuration = Convert.ToInt32(Configuration["MemoryCacheDuration"]),
+                FlexmonsterLicenceKey = Configuration["FlexmonsterLicenceKey"]
+            };
+            //Data layer configuration
+            services.AddScoped<NovusConsulting.Data.IDataLayer>(implementation => new Test.Api.Data.DataLayer(new Test.Api.Data.ApplicationDbContext(configuration.EntityFrameworkConnectionString), configuration));
+            //ETL layer configuration
+            services.AddScoped<NovusConsulting.Data.IEtlLayer>(implementation => new Test.Api.Data.EtlLayer(new Test.Api.Data.DataLayer(new Test.Api.Data.ApplicationDbContext(configuration.EntityFrameworkConnectionString), configuration)));
+            //MVC and json camelcase configuration
+            services.AddMvc()
+                .AddJsonOptions(options =>
+                {
+                    options.SerializerSettings.ContractResolver = new Newtonsoft.Json.Serialization.DefaultContractResolver();
+                    options.SerializerSettings.DateFormatString = "dd/MM/yyyy HH:mm:ss";
+                    options.SerializerSettings.ReferenceLoopHandling = Newtonsoft.Json.ReferenceLoopHandling.Ignore;
+                    options.SerializerSettings.Converters.Add(new Newtonsoft.Json.Converters.StringEnumConverter()); //https://gist.github.com/regisdiogo/27f62ef83a804668eb0d9d0f63989e3e
+                });
+            //https://www.devexpress.com/Support/Center/Question/Details/T537131/fileuploader-causes-the-multipart-body-length-limit-16384-exceeded-error-in-an-asp-net
+            services.Configure<FormOptions>(x =>
+            {
+                x.ValueLengthLimit = int.MaxValue;
+                x.MultipartBodyLengthLimit = long.MaxValue;
+                x.MemoryBufferThreshold = int.MaxValue;
+            });
+            //Swagger configuration
+            services.AddSwaggerGen(c =>
+            {
+                c.SwaggerDoc("v1", new Info
+                {
+                    Version = "v1",
+                    Title = "Test API",
+                    Description = "Test API.",
+                    TermsOfService = "None",
+                    Contact = new Contact { Name = "Company", Email = "info@company.com", Url = "http://company.com/" }
+                });
+                // Set the comments path for the Swagger JSON and UI.
+                var xmlFile = $"{Assembly.GetEntryAssembly().GetName().Name}.xml";
+                var xmlPath = Path.Combine(AppContext.BaseDirectory, xmlFile);
+                c.IncludeXmlComments(xmlPath);
+                //JWT Authorization https://ppolyzos.com/2017/10/30/add-jwt-bearer-authorization-to-swagger-and-asp-net-core/
+                var security = new Dictionary<string, IEnumerable<string>> { { "Bearer", new string[] { } } };
+                c.AddSecurityDefinition("Bearer", new ApiKeyScheme
+                {
+                    Description = "JWT Authorization header using the Bearer scheme. Example: \"Authorization: Bearer {token}\"",
+                    Name = "Authorization",
+                    In = "header",
+                    Type = "apiKey"
+                });
+                c.AddSecurityRequirement(security);
+            });
+            //Cookie Authentication https://docs.microsoft.com/en-us/aspnet/core/security/authentication/cookie?view=aspnetcore-2.1&tabs=aspnetcore2x
+            services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+                .AddCookie(options =>
+                {
+                    options.AccessDeniedPath = "/account/unauthorized";
+                    options.LoginPath = "/account/login";
+                    options.ExpireTimeSpan = TimeSpan.FromHours(24);
+                });
+            //JWT Authentication https://auth0.com/blog/securing-asp-dot-net-core-2-applications-with-jwts/
+            services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+                .AddJwtBearer(options =>
+                {
+                    options.TokenValidationParameters = new TokenValidationParameters()
+                    {
+                        ValidateIssuer = true,
+                        ValidateAudience = true,
+                        ValidateLifetime = true,
+                        ValidateIssuerSigningKey = true,
+                        ValidIssuer = Configuration["JwtIssuer"],
+                        ValidAudience = Configuration["JwtIssuer"],
+                        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(Configuration["JwtKey"]))
+                    };
+                });
+            //CORS configuration https://docs.microsoft.com/en-us/aspnet/core/security/cors?view=aspnetcore-2.1
+            services.AddCors(options =>
+            {
+                options.AddPolicy("Cors", builder =>
+                {
+                    builder.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod();
+                });
+            });
+            services.Configure<MvcOptions>(options =>
+            {
+                options.Filters.Add(new CorsAuthorizationFilterFactory("Cors"));
+            });
+            //Memory Cache configuration => https://docs.microsoft.com/en-us/aspnet/core/performance/caching/memory?view=aspnetcore-2.1
+            services.AddMemoryCache();
+            //Response compression configuration => https://docs.microsoft.com/en-us/aspnet/core/performance/response-compression?view=aspnetcore-2.1
+            services.AddResponseCompression();
+            services.Configure<GzipCompressionProviderOptions>(options =>
+            {
+                options.Level = System.IO.Compression.CompressionLevel.Fastest;
+            });
+        }
+
+        // This method gets called by the runtime. Use this method to configure the HTTP request pipeline.
+        public void Configure(IApplicationBuilder app, IHostingEnvironment env)
+        {
+            //Errors configuration
+            app.UseDeveloperExceptionPage();
+            //Authentication configuration
+            app.UseAuthentication();
+            //Static files configuration: http://fiyazhasan.me/story-of-file-uploading-in-asp-net-core-part-iii-streaming-files/
+            app.UseStaticFiles();
+            //Swagger configuration
+            app.UseSwagger();
+            app.UseSwaggerUI(c =>
+            {
+                c.RoutePrefix = "api-explorer";
+                // Adding the relative path for the virtual directory: https://github.com/domaindrivendev/Swashbuckle/issues/971
+                c.SwaggerEndpoint("../swagger/v1/swagger.json", "V1");
+            });
+            //CORS configuration https://docs.microsoft.com/en-us/aspnet/core/security/cors?view=aspnetcore-2.1
+            app.UseCors("Cors");
+            //Response compression configuration => https://docs.microsoft.com/en-us/aspnet/core/performance/response-compression?view=aspnetcore-2.1
+            app.UseResponseCompression();
+            //MVC configuration
+            app.UseMvc(routes =>
+            {
+                routes.MapRoute(
+                    name: "default",
+                    template: "{controller=Home}/{action=Index}/{id?}");
+            });
+        }
+    }
+}
+```
 ### Extending the base controller with your own implementation
 ```cs
 using Microsoft.AspNetCore.Hosting;
