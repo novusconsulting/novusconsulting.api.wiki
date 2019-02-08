@@ -1,36 +1,7 @@
 ## What is NovusConsulting.Api?
 
 **NovusConsulting.Api** is a C# .NET Core class library. It is an implementation of API for the
-**NovusConsulting.Data** library utilizing REST, MVC, Cookie and Bearer Authentication. It contains the
-following types:
-
-* **NovusConsulting.Api.Controllers**
-  * NovusConsulting.Api.Controllers.ColumnController
-  * NovusConsulting.Api.Controllers.EtlController
-  * NovusConsulting.Api.Controllers.EtlExtractionController
-  * NovusConsulting.Api.Controllers.EtlFileController
-  * NovusConsulting.Api.Controllers.EtlMappingRuleController
-  * NovusConsulting.Api.Controllers.EtlProcessController
-  * NovusConsulting.Api.Controllers.EtlProcessTransactionController
-  * NovusConsulting.Api.Controllers.EtlProcessWorkflowController
-  * NovusConsulting.Api.Controllers.EtlTransformationController
-  * NovusConsulting.Api.Controllers.OperationController
-  * NovusConsulting.Api.Controllers.PrivilegeController
-  * NovusConsulting.Api.Controllers.ReportController
-  * NovusConsulting.Api.Controllers.RoleController
-  * NovusConsulting.Api.Controllers.SchemaController
-  * NovusConsulting.Api.Controllers.TableController
-  * NovusConsulting.Api.Controllers.UserController
-  * NovusConsulting.Api.Controllers.UserLogController
-  * NovusConsulting.Api.Controllers.UserRoleController
-  * NovusConsulting.Api.Controllers.UserSessionController
-* **NovusConsulting.Api.ViewModels**
-  * NovusConsulting.Api.ViewModels.LayoutViewModel
-  * NovusConsulting.Api.ViewModels.LoginViewModel
-* NovusConsulting.Api.BaseAccountController
-* NovusConsulting.Api.BaseController
-* NovusConsulting.Api.BaseTokenController
-* NovusConsulting.Api.GenericController
+**NovusConsulting.Data** library utilizing REST, MVC, Cookie and Bearer Authentication.
 
 ## Where can I get NovusConsulting.Api?
 You can get it via nuget at https://www.nuget.org/packages/NovusConsulting.Api/
@@ -43,6 +14,10 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
 using NovusConsulting.Data;
+using NovusConsulting.Data.Models;
+using Test.Api.Data.Entities;
+using Test.Api.Models;
+using System.Linq;
 
 namespace Test.Api.Controllers
 {
@@ -55,27 +30,61 @@ namespace Test.Api.Controllers
         {
             return RedirectToAction("Unauthorized", "Account");
         }
+
+        protected override AdministrationSchemaModel BuildCache()
+        {
+            var baseModel = base.BuildCache();
+            var model = new DatabaseModel();
+            foreach (var item in baseModel.Data) { model.Data.Add(item.Key, item.Value); }
+            model.Data.Add(typeof(Department), _dataLayer.GetRepository<Department>().GetAll().ToList<BaseEntity>());
+            model.Data.Add(typeof(Email), _dataLayer.GetRepository<Email>().GetAll().ToList<BaseEntity>());
+            model.Data.Add(typeof(Employee), _dataLayer.GetRepository<Employee>().GetAll().ToList<BaseEntity>());
+            model.Data.Add(typeof(EmployeeCheckin), _dataLayer.GetRepository<EmployeeCheckin>().GetAll().ToList<BaseEntity>());
+            model.Data.Add(typeof(SmtpClient), _dataLayer.GetRepository<SmtpClient>().GetAll().ToList<BaseEntity>());
+            return model;
+        }
+
+        protected override E GetByIdWithChildren<E>(int id)
+        {
+            if (_dataLayer.GetConfiguration().UseMemoryCache)
+            {
+                if (typeof(E) == typeof(Department))
+                {
+                    var entity = this.GetCache().Data[typeof(Department)].Cast<Department>().AsQueryable().SingleOrDefault(x => x.Id == id);
+                    if (entity != null) { entity.EmployeeCollection = this.GetAll<Employee>().Where(x => x.DepartmentId == entity.Id).ToList(); }
+                    return entity as E;
+                }
+                else if (typeof(E) == typeof(Employee))
+                {
+                    var entity = this.GetCache().Data[typeof(Employee)].Cast<Employee>().AsQueryable().SingleOrDefault(x => x.Id == id);
+                    if (entity != null) { entity.EmployeeCheckinCollection = this.GetAll<EmployeeCheckin>().Where(x => x.EmployeeId == entity.Id).ToList(); }
+                    return entity as E;
+                }
+                else { return base.GetByIdWithChildren<E>(id) as E; }
+            }
+            else { return _dataLayer.GetRepository<E>().GetByIdWithChildren(id); }
+        }
     }
 }
 ```
-### Extending the account controller with your own implementation
+### Implementing the account controller
 ```cs
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
-using NovusConsulting.Api.ViewModels;
-using NovusConsulting.Data;
-using NovusConsulting.Data.Entities;
-using NovusConsulting.Data.Helpers;
-using NovusConsulting.Data.Models;
 using System;
+using NovusConsulting.Data;
+using NovusConsulting.Api.ViewModels;
+using NovusConsulting.Data.Models;
+using NovusConsulting.Data.Entities;
+using Microsoft.Extensions.Caching.Memory;
+using NovusConsulting.Data.Helpers;
+using Microsoft.AspNetCore.Hosting;
 
 namespace Test.Api.Controllers
 {
-    public class AccountController : NovusConsulting.Api.BaseAccountController
+    public class AccountController : Test.Api.Controllers.BaseController
     {
         public AccountController(IApplicationLifetime applicationLifetime, IMemoryCache memoryCache, IConfiguration configuration, IDataLayer dataLayer, IEtlLayer etlLayer)
             : base(applicationLifetime, memoryCache, configuration, dataLayer, etlLayer) { }
@@ -142,7 +151,7 @@ namespace Test.Api.Controllers
     }
 }
 ```
-### Extending the token controller with your own implementation
+### Implementing the token controller
 ```cs
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
@@ -158,7 +167,7 @@ namespace Test.Api.Controllers
     [Route("api/v1/[controller]")]
     [ApiExplorerSettings(GroupName = "v1")]
     [Area("v1")]
-    public class TokenController : NovusConsulting.Api.BaseTokenController
+    public class TokenController : Test.Api.Controllers.BaseController
     {
         public TokenController(IApplicationLifetime applicationLifetime, IMemoryCache memoryCache, IConfiguration configuration, IDataLayer dataLayer, IEtlLayer etlLayer)
             : base(applicationLifetime, memoryCache, configuration, dataLayer, etlLayer) { }
@@ -192,8 +201,10 @@ namespace Test.Api.Controllers
     }
 }
 ```
-### Extending the generic controller with your own implementation
+### Implementing the CRUD controller
 ```cs
+using System;
+using System.Collections.Generic;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -201,10 +212,8 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Configuration;
-using NovusConsulting.Api;
 using NovusConsulting.Data;
 using NovusConsulting.Data.Models;
-using System.Collections.Generic;
 using Test.Api.Data.Entities;
 
 namespace Test.Api.Controllers
@@ -214,9 +223,9 @@ namespace Test.Api.Controllers
     [Route("api/v1/[controller]")]
     [ApiExplorerSettings(GroupName = "v1")]
     [Area("v1")]
-    public class PersonController : GenericController<Person>
+    public class EmployeeController : Test.Api.Controllers.BaseController
     {
-        public PersonController(IApplicationLifetime applicationLifetime, IMemoryCache memoryCache, IConfiguration configuration, IDataLayer dataLayer, IEtlLayer etlLayer)
+        public EmployeeController(IApplicationLifetime applicationLifetime, IMemoryCache memoryCache, IConfiguration configuration, IDataLayer dataLayer, IEtlLayer etlLayer)
             : base(applicationLifetime, memoryCache, configuration, dataLayer, etlLayer) { }
 
         /// <summary>
@@ -228,11 +237,11 @@ namespace Test.Api.Controllers
         /// <response code="401">If the user is not authenticated or authorized</response>
         /// <response code="500">If there is an internal server error</response>        
         [HttpPost]
-        [ProducesResponseType(typeof(Person), 200)]
+        [ProducesResponseType(typeof(Employee), 200)]
         [ProducesResponseType(typeof(BadRequestResponseModel), 400)]
         [ProducesResponseType(typeof(void), 401)]
         [ProducesResponseType(typeof(InternalServerErrorResponseModel), 500)]
-        public IActionResult Post([FromBody] Person entity) { return base.PostBase(entity); }
+        public IActionResult Post([FromBody] Employee entity) { return base.PostBase<Employee>(entity); }
 
         /// <summary>
         /// PUT
@@ -244,11 +253,11 @@ namespace Test.Api.Controllers
         /// <response code="401">If the user is not authenticated or authorized</response>
         /// <response code="500">If there is an internal server error</response>        
         [HttpPut("{id}")]
-        [ProducesResponseType(typeof(Person), 200)]
+        [ProducesResponseType(typeof(Employee), 200)]
         [ProducesResponseType(typeof(BadRequestResponseModel), 400)]
         [ProducesResponseType(typeof(void), 401)]
         [ProducesResponseType(typeof(InternalServerErrorResponseModel), 500)]
-        public IActionResult Put([FromRoute] int id, [FromBody] Person entity) { return base.PutBase(id, entity); }
+        public IActionResult Put([FromRoute] int id, [FromBody] Employee entity) { return base.PutBase<Employee>(id, entity); }
 
         /// <summary>
         /// DELETE
@@ -263,7 +272,7 @@ namespace Test.Api.Controllers
         [ProducesResponseType(typeof(BadRequestResponseModel), 400)]
         [ProducesResponseType(typeof(void), 401)]
         [ProducesResponseType(typeof(InternalServerErrorResponseModel), 500)]
-        public IActionResult Delete([FromRoute] int id) { return base.DeleteBase(id); }
+        public IActionResult Delete([FromRoute] int id) { return base.DeleteBase<Employee>(id); }
 
         /// <summary>
         /// GET
@@ -274,11 +283,11 @@ namespace Test.Api.Controllers
         /// <response code="401">If the user is not authenticated or authorized</response>
         /// <response code="500">If there is an internal server error</response>        
         [HttpGet]
-        [ProducesResponseType(typeof(PagedResultModel<Person>), 200)]
+        [ProducesResponseType(typeof(PagedResultModel<Employee>), 200)]
         [ProducesResponseType(typeof(BadRequestResponseModel), 400)]
         [ProducesResponseType(typeof(void), 401)]
         [ProducesResponseType(typeof(InternalServerErrorResponseModel), 500)]
-        public IActionResult Get([FromQuery] GetModel model) { return base.GetBase(model); }
+        public IActionResult Get([FromQuery] GetModel model) { return base.GetBase<Employee>(model); }
 
         /// <summary>
         /// GET
@@ -290,11 +299,11 @@ namespace Test.Api.Controllers
         /// <response code="401">If the user is not authenticated or authorized</response>
         /// <response code="500">If there is an internal server error</response>        
         [HttpGet("{id}")]
-        [ProducesResponseType(typeof(Person), 200)]
+        [ProducesResponseType(typeof(Employee), 200)]
         [ProducesResponseType(typeof(BadRequestResponseModel), 400)]
         [ProducesResponseType(typeof(void), 401)]
         [ProducesResponseType(typeof(InternalServerErrorResponseModel), 500)]
-        public IActionResult Get([FromRoute] int id, [FromQuery] List<string> fields) { return base.GetBase(id, fields); }
+        public IActionResult Get([FromRoute] int id, [FromQuery] List<string> fields) { return base.GetBase<Employee>(id, fields); }
     }
 }
 ```
